@@ -171,7 +171,7 @@
             return STATUS.unknown;
         }
 
-        if (/(반려|거절|미승인|불가)/.test(v)) {
+        if (/(반려|거절|미승인|미인정|불인정|불가)/.test(v)) {
             return STATUS.rejected;
         }
 
