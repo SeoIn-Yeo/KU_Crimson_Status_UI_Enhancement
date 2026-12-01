@@ -289,25 +289,46 @@
             }
         });
 
-        const summary = document.createElement("div");
-        summary.className = "summary";
-        summary.innerHTML = `
-            <span class="chip approved">승인 ${counts.approved}</span>
-            <span class="chip pending">대기중 ${counts.pending}</span>
-            <span class="chip rejected">반려 ${counts.rejected}</span>
-        `;
+        // Build the toolbar once and update it in place afterwards, so the
+        // periodic re-run does not replace the button (which drops keyboard
+        // focus and any click in progress).
+        let summary = toolbar.querySelector(".summary");
+        let toggle = toolbar.querySelector(".toggle");
+        if (!summary || !toggle) {
+            summary = document.createElement("div");
+            summary.className = "summary";
+            summary.innerHTML = `
+                <span class="chip approved"></span>
+                <span class="chip pending"></span>
+                <span class="chip rejected"></span>
+            `;
 
-        const toggle = document.createElement("button");
-        toggle.type = "button";
-        toggle.className = "toggle";
-        toggle.dataset.enabled = String(sortEnabled());
-        toggle.textContent = sortEnabled() ? "원래 순서로 보기" : "상태순으로 정렬";
-        toggle.addEventListener("click", () => {
-            setSortEnabled(!sortEnabled());
-            scheduleRun();
-        });
+            toggle = document.createElement("button");
+            toggle.type = "button";
+            toggle.className = "toggle";
+            toggle.addEventListener("click", () => {
+                setSortEnabled(!sortEnabled());
+                scheduleRun();
+            });
 
-        toolbar.replaceChildren(summary, toggle);
+            toolbar.replaceChildren(summary, toggle);
+        }
+
+        setText(summary.querySelector(".chip.approved"), `승인 ${counts.approved}`);
+        setText(summary.querySelector(".chip.pending"), `대기중 ${counts.pending}`);
+        setText(summary.querySelector(".chip.rejected"), `반려 ${counts.rejected}`);
+
+        const enabled = String(sortEnabled());
+        if (toggle.dataset.enabled !== enabled) {
+            toggle.dataset.enabled = enabled;
+        }
+        setText(toggle, sortEnabled() ? "원래 순서로 보기" : "상태순으로 정렬");
+    }
+
+    function setText(element, text) {
+        if (element.textContent !== text) {
+            element.textContent = text;
+        }
     }
 
     function reorder(table, infos) {
@@ -323,6 +344,13 @@
 
             return a.originalIndex - b.originalIndex;
         });
+
+        // Skip the move when the rows are already in order: re-appending them
+        // every run clears any text the user has selected in the table.
+        const current = Array.from(body.rows).filter((row) => infos.some((info) => info.row === row));
+        if (current.every((row, i) => row === ordered[i].row)) {
+            return;
+        }
 
         ordered.forEach((info) => body.appendChild(info.row));
     }
